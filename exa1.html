@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アニメ情報表示（AniList API）</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        #anime-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        #anime-cover {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto 15px;
+            border-radius: 4px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        p {
+            margin: 5px 0;
+        }
+        strong {
+            font-weight: bold;
+        }
+        #genres {
+            list-style: none;
+            padding: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        #genres li {
+            background-color: #007bff;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="anime-container">
+        <h1>アニメ情報</h1>
+        <p id="loading-message">情報を取得中です...</p>
+    </div>
+
+    <script>
+        "use strict";
+
+        // ★ 画像情報を取得するため、GraphQLクエリを修正しています。
+        var query = `
+        query ($id: Int) {
+          Media (id: $id, type: ANIME) {
+            id
+            title {
+              romaji
+              english
+              native
+            }
+            genres
+            coverImage { 
+              extraLarge 
+            } 
+          }
+        }
+        `;
+        
+        // Define our query variables and values that will be used in the query request
+        var variables = {
+            id: 153800 // おそらく「One-Punch Man Season 3」
+        };
+        
+        // Define the config we'll need for our Api request
+        var url = 'https://graphql.anilist.co',
+            options = {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    query: query,
+                    variables: variables
+                })
+            };
+        
+        // Make the HTTP Api request
+        fetch(url, options)
+            .then(handleResponse)
+            .then(handleData)
+            .catch(handleError);
+        
+        function handleResponse(response) {
+            return response.json().then(function (json) {
+                return response.ok ? json : Promise.reject(json);
+            });
+        }
+        
+        function handleData(data) {
+            console.log(data);
+            const media = data.data.Media;
+            const container = document.getElementById('anime-container');
+
+            // ローディングメッセージを削除
+            document.getElementById('loading-message').remove();
+
+            if (!media) {
+                container.innerHTML += "<p>指定されたIDのアニメ情報は見つかりませんでした。</p>";
+                return;
+            }
+
+            // タイトルを設定
+            container.querySelector('h1').textContent = media.title.english || media.title.romaji || media.title.native;
+
+            // 画像を表示
+            if (media.coverImage && media.coverImage.extraLarge) {
+                const img = document.createElement('img');
+                img.id = 'anime-cover';
+                img.src = media.coverImage.extraLarge;
+                img.alt = media.title.english || media.title.romaji;
+                container.insertBefore(img, container.querySelector('h1').nextSibling);
+            }
+
+            // タイトル情報を追加
+            container.innerHTML += `<p><strong>日本語タイトル:</strong> ${media.title.native}</p>`;
+            container.innerHTML += `<p><strong>ローマ字タイトル:</strong> ${media.title.romaji}</p>`;
+            
+            // ジャンル情報を追加
+            const genresList = document.createElement('ul');
+            genresList.id = 'genres';
+            
+            if (media.genres && media.genres.length > 0) {
+                media.genres.forEach(genre => {
+                    const li = document.createElement('li');
+                    li.textContent = genre;
+                    genresList.appendChild(li);
+                });
+                container.innerHTML += `<p><strong>ジャンル:</strong></p>`;
+                container.appendChild(genresList);
+            } else {
+                container.innerHTML += `<p><strong>ジャンル:</strong> 情報なし</p>`;
+            }
+        }
+        
+        function handleError(error) {
+            alert('情報の取得中にエラーが発生しました。コンソールを確認してください。');
+            console.error(error);
+            document.getElementById('loading-message').textContent = 'エラーが発生し、情報を取得できませんでした。';
+        }
+    </script>
+
+</body>
+</html>
